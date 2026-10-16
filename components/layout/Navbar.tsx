@@ -93,7 +93,35 @@ export function Navbar() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16">
             {/* Logo */}
-            <Link href="/" className="flex items-center gap-2.5 group">
+            <div
+              onClick={() => {
+                if (isAdminPath) {
+                  router.push('/admin/dashboard');
+                } else if (isTechPath) {
+                  router.push('/technician');
+                } else {
+                  // Check if active session exists in localStorage
+                  const sessionStr = typeof window !== 'undefined' ? localStorage.getItem('fonezone_session') : null;
+                  if (sessionStr) {
+                    try {
+                      const sess = JSON.parse(sessionStr);
+                      if (sess.role === 'MASTER_ADMIN') {
+                        router.push('/admin/dashboard');
+                        return;
+                      }
+                      if (sess.role === 'TECHNICIAN') {
+                        router.push('/technician');
+                        return;
+                      }
+                    } catch {
+                      // ignore
+                    }
+                  }
+                  router.push('/');
+                }
+              }}
+              className="flex items-center gap-2.5 group cursor-pointer select-none"
+            >
               <div className="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center text-white shadow-md shadow-indigo-600/30 group-hover:scale-105 transition-transform">
                 <Smartphone className="w-6 h-6" />
               </div>
@@ -102,10 +130,10 @@ export function Navbar() {
                   FONEZONE
                 </span>
                 <span className="text-[10px] font-semibold text-indigo-600 dark:text-indigo-400 hidden sm:inline-block">
-                  Mobile Service Portal
+                  {isAdminPath ? 'Admin Console' : isTechPath ? 'Technician Workbench' : 'Mobile Service Portal'}
                 </span>
               </div>
-            </Link>
+            </div>
 
             {/* Admin Navigation */}
             {isAdminPath && (

@@ -34,8 +34,10 @@ export default function AdminDashboardPage() {
   const { repairs } = useRealtimeRepairs();
   const customers = foneZoneStore.getCustomers();
   const [suspiciousAlerts, setSuspiciousAlerts] = useState<SecurityEvent[]>([]);
+  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
+    setMounted(true);
     // Check security session validity (auto-logout & hijack check)
     const check = SecurityService.validateSession();
     if (!check.valid) {
@@ -58,9 +60,9 @@ export default function AdminDashboardPage() {
     setSuspiciousAlerts([]);
   };
 
-  // Metrics calculations
-  const totalCustomers = customers.length > 0 ? customers.length : 31;
-  const totalTickets = repairs.length > 0 ? repairs.length : 39;
+  // Metrics calculations (safe for SSR hydration)
+  const totalCustomers = mounted ? (customers.length > 0 ? customers.length : 31) : 31;
+  const totalTickets = mounted ? (repairs.length > 0 ? repairs.length : 39) : 39;
   const pendingRepairs = repairs.filter(
     (r) => r.current_status !== 'COMPLETED' && r.current_status !== 'CANCELLED'
   ).length;
