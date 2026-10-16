@@ -1,10 +1,12 @@
 'use client';
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Navbar } from '../../../components/layout/Navbar';
 import { Footer } from '../../../components/layout/Footer';
 import { useRealtimeRepairs } from '../../../hooks/use-realtime-repair';
 import { foneZoneStore } from '../../../lib/supabase/store';
+import { SecurityService } from '../../../lib/security/securityService';
+import { SecurityEvent } from '../../../lib/types/database';
 import {
   Users,
   Ticket,
@@ -14,6 +16,9 @@ import {
   Package,
   TrendingUp,
   DollarSign,
+  ShieldAlert,
+  AlertTriangle,
+  X,
 } from 'lucide-react';
 import {
   BarChart,
@@ -28,6 +33,30 @@ import {
 export default function AdminDashboardPage() {
   const { repairs } = useRealtimeRepairs();
   const customers = foneZoneStore.getCustomers();
+  const [suspiciousAlerts, setSuspiciousAlerts] = useState<SecurityEvent[]>([]);
+
+  useEffect(() => {
+    // Check security session validity (auto-logout & hijack check)
+    const check = SecurityService.validateSession();
+    if (!check.valid) {
+      if (check.reason === 'EXPIRED') {
+        alert('Session expired due to 30 minutes of inactivity. Please sign in again.');
+      } else if (check.reason === 'HIJACKED') {
+        alert('SECURITY WARNING: Session hijacking detected (browser fingerprint mismatch)! You have been logged out.');
+      }
+      localStorage.removeItem('fonezone_session');
+      window.location.href = '/admin-login';
+      return;
+    }
+
+    // Load suspicious events
+    setSuspiciousAlerts(SecurityService.getSuspiciousEvents());
+  }, []);
+
+  const handleDismissAlerts = () => {
+    SecurityService.clearSuspiciousEvents();
+    setSuspiciousAlerts([]);
+  };
 
   // Metrics calculations
   const totalCustomers = customers.length > 0 ? customers.length : 31;
@@ -52,14 +81,58 @@ export default function AdminDashboardPage() {
 
       <main className="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 space-y-8">
         {/* Header */}
-        <div>
-          <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">
-            Executive Admin Dashboard
-          </h1>
-          <p className="text-xs text-slate-500 font-medium">
-            Realtime KPIs, revenue tracking, repair jobs, and technician metrics.
-          </p>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">
+              Executive Admin Dashboard
+            </h1>
+            <p className="text-xs text-slate-500 font-medium">
+              Realtime KPIs, revenue tracking, repair jobs, and technician metrics.
+            </p>
+          </div>
+          {suspiciousAlerts.length > 0 && (
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-400 text-xs font-bold animate-pulse">
+              <ShieldAlert className="w-4 h-4" />
+              {suspiciousAlerts.length} Security Alerts Flagged
+            </div>
+          )}
         </div>
+
+        {/* Suspicious Activity Detection Banner */}
+        {suspiciousAlerts.length > 0 && (
+          <div className="p-4 rounded-2xl bg-gradient-to-r from-rose-500/10 via-amber-500/10 to-rose-500/10 border-2 border-rose-500/30 dark:border-rose-500/40 space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2.5 text-rose-700 dark:text-rose-400 font-bold text-sm">
+                <ShieldAlert className="w-5 h-5 animate-bounce" />
+                <span>CYBERSECURITY INCIDENT MONITOR — SUSPICIOUS ACTIVITY DETECTED</span>
+              </div>
+              <button
+                onClick={handleDismissAlerts}
+                className="text-xs px-2.5 py-1 rounded-lg bg-rose-100 dark:bg-rose-900/40 text-rose-800 dark:text-rose-300 font-semibold hover:bg-rose-200 transition-colors"
+              >
+                Clear All Alerts
+              </button>
+            </div>
+            <div className="space-y-1.5 max-h-48 overflow-y-auto">
+              {suspiciousAlerts.map((alert) => (
+                <div
+                  key={alert.id}
+                  className="flex items-center justify-between text-xs p-2 rounded-xl bg-white/80 dark:bg-slate-900/80 border border-rose-200 dark:border-rose-900/50"
+                >
+                  <div className="flex items-center gap-2">
+                    <span className={`px-2 py-0.5 rounded text-[10px] font-extrabold ${alert.severity === 'CRITICAL' ? 'bg-rose-600 text-white' : alert.severity === 'HIGH' ? 'bg-amber-600 text-white' : 'bg-slate-700 text-white'}`}>
+                      {alert.severity}
+                    </span>
+                    <span className="font-semibold text-slate-800 dark:text-slate-200">{alert.description}</span>
+                  </div>
+                  <span className="text-[10px] text-slate-400 font-mono">
+                    {new Date(alert.created_at).toLocaleTimeString()}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Top 6 KPI Cards matching reference screenshot 3 */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">

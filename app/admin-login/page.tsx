@@ -1,16 +1,44 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Navbar } from '../../components/layout/Navbar';
 import { Footer } from '../../components/layout/Footer';
-import { Shield, Smartphone, ArrowRight, Lock } from 'lucide-react';
+import { Shield, Smartphone, ArrowRight, Lock, AlertTriangle, Clock } from 'lucide-react';
+import { SecurityService } from '../../lib/security/securityService';
+import { foneZoneStore } from '../../lib/supabase/store';
 
 export default function AdminLoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState('admin@fonezone.com');
   const [password, setPassword] = useState('admin123');
   const [error, setError] = useState('');
+  const [lockoutSec, setLockoutSec] = useState<number>(0);
+
+  // Check lockout on mount and on email change
+  useEffect(() => {
+    const lock = SecurityService.checkBruteForceLock(email);
+    if (lock.isLocked) {
+      setLockoutSec(lock.remainingSeconds);
+    } else {
+      setLockoutSec(0);
+    }
+  }, [email]);
+
+  // Countdown timer for lockout
+  useEffect(() => {
+    if (lockoutSec <= 0) return;
+    const timer = setInterval(() => {
+      setLockoutSec((prev) => {
+        if (prev <= 1) {
+          clearInterval(timer);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [lockoutSec]);
 
   const handleAdminLogin = (e: React.FormEvent) => {
     e.preventDefault();
@@ -18,8 +46,36 @@ export default function AdminLoginPage() {
       setError('Please enter admin email and password');
       return;
     }
-    // Set admin session
-    localStorage.setItem('fonezone_session', JSON.stringify({ role: 'MASTER_ADMIN', email }));
+
+    // Check brute force lock
+    const lock = SecurityService.checkBruteForceLock(email);
+    if (lock.isLocked) {
+      setError(`Account temporarily locked due to 5+ failed attempts. Please retry in ${lock.remainingSeconds} seconds.`);
+      setLockoutSec(lock.remainingSeconds);
+      return;
+    }
+
+    const creds = foneZoneStore.getAdminCredentials();
+    const isSuccess = email.toLowerCase() === creds.email.toLowerCase() && password === creds.password;
+
+    if (!isSuccess) {
+      const result = SecurityService.recordFailedLogin(email);
+      if (result.isLockedNow) {
+        setError('Security Lockout: 5 failed attempts reached! Account locked for 15 minutes. Admin alerted.');
+        setLockoutSec(15 * 60);
+      } else {
+        const remaining = 5 - result.attempts;
+        setError(`Invalid credentials. ${remaining > 0 ? `${remaining} attempts remaining before account lockout.` : 'Account will be locked.'}`);
+      }
+      return;
+    }
+
+    // Success: clear brute-force counters & save secure session
+    SecurityService.clearFailedLogins(email);
+    const sessionData = { role: 'MASTER_ADMIN', email };
+    localStorage.setItem('fonezone_session', JSON.stringify(sessionData));
+    SecurityService.saveSessionWithSecurity(sessionData);
+
     router.push('/admin/dashboard');
   };
 

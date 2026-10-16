@@ -1,11 +1,12 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Navbar } from '../../components/layout/Navbar';
 import { Footer } from '../../components/layout/Footer';
-import { Wrench, Smartphone, ArrowRight, Key } from 'lucide-react';
+import { Wrench, Smartphone, ArrowRight, Key, AlertTriangle, Clock } from 'lucide-react';
 import { foneZoneStore } from '../../lib/supabase/store';
+import { SecurityService } from '../../lib/security/securityService';
 
 export default function TechnicianLoginPage() {
   const router = useRouter();
@@ -14,13 +15,53 @@ export default function TechnicianLoginPage() {
   const [email, setEmail] = useState('rajesh.tech@fonezone.com');
   const [password, setPassword] = useState('techpassword123');
   const [error, setError] = useState('');
+  const [lockoutSec, setLockoutSec] = useState<number>(0);
+
+  useEffect(() => {
+    const lock = SecurityService.checkBruteForceLock(email);
+    if (lock.isLocked) {
+      setLockoutSec(lock.remainingSeconds);
+    } else {
+      setLockoutSec(0);
+    }
+  }, [email]);
+
+  useEffect(() => {
+    if (lockoutSec <= 0) return;
+    const timer = setInterval(() => {
+      setLockoutSec((prev) => {
+        if (prev <= 1) {
+          clearInterval(timer);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [lockoutSec]);
 
   const handleTechLogin = (e: React.FormEvent) => {
     e.preventDefault();
+
+    // Check brute force lock
+    const lock = SecurityService.checkBruteForceLock(email);
+    if (lock.isLocked) {
+      setError(`Account temporarily locked due to 5+ failed attempts. Please retry in ${lock.remainingSeconds} seconds.`);
+      setLockoutSec(lock.remainingSeconds);
+      return;
+    }
+
     const tech = technicians.find((t) => t.email.toLowerCase() === email.toLowerCase());
 
     if (!tech) {
-      setError('Technician account not found for this email address');
+      const result = SecurityService.recordFailedLogin(email);
+      if (result.isLockedNow) {
+        setError('Security Lockout: 5 failed attempts! Account locked for 15 minutes.');
+        setLockoutSec(15 * 60);
+      } else {
+        const remaining = 5 - result.attempts;
+        setError(`Technician account not found. ${remaining > 0 ? `${remaining} attempts remaining before lockout.` : ''}`);
+      }
       return;
     }
 
@@ -29,11 +70,25 @@ export default function TechnicianLoginPage() {
       return;
     }
 
-    // Set technician session
-    localStorage.setItem(
-      'fonezone_session',
-      JSON.stringify({ role: 'TECHNICIAN', email: tech.email, name: tech.full_name, id: tech.id })
-    );
+    // Validate password (default demo password or matching)
+    const validPass = tech.password || 'techpassword123';
+    if (password !== validPass) {
+      const result = SecurityService.recordFailedLogin(email);
+      if (result.isLockedNow) {
+        setError('Security Lockout: 5 failed attempts! Account locked for 15 minutes.');
+        setLockoutSec(15 * 60);
+      } else {
+        const remaining = 5 - result.attempts;
+        setError(`Incorrect password. ${remaining > 0 ? `${remaining} attempts remaining before lockout.` : ''}`);
+      }
+      return;
+    }
+
+    // Success
+    SecurityService.clearFailedLogins(email);
+    const sessionData = { role: 'TECHNICIAN', email: tech.email, name: tech.full_name, id: tech.id };
+    localStorage.setItem('fonezone_session', JSON.stringify(sessionData));
+    SecurityService.saveSessionWithSecurity(sessionData);
 
     router.push('/technician');
   };

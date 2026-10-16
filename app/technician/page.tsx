@@ -352,6 +352,29 @@ export default function TechnicianWorkspacePage() {
                             >
                               Mark Ready
                             </button>
+
+                            {/* Manual WhatsApp Customer Notification Button */}
+                            <button
+                              onClick={() => {
+                                const phone = job.customer?.mobile_number?.replace(/\D/g, '') || '';
+                                const customerName = job.customer?.full_name || 'Customer';
+                                const deviceModel = job.device?.model || 'Mobile Device';
+                                const statusLabel = job.current_status.replace(/_/g, ' ');
+                                const msg = encodeURIComponent(
+                                  `Hello ${customerName}, update regarding your repair ticket *${job.repair_id}* at FoneZone:\n\n` +
+                                  `📱 Device: ${deviceModel}\n` +
+                                  `⚡ Current Status: *${statusLabel}*\n` +
+                                  `💰 Total Estimate: ₹${(job.total_cost || 0).toFixed(2)}\n\n` +
+                                  `Track live progress: https://fonezone.com/track/${job.repair_id}\n\n` +
+                                  `Thank you for trusting FoneZone!`
+                                );
+                                window.open(`https://api.whatsapp.com/send?phone=${phone}&text=${msg}`, '_blank');
+                              }}
+                              className="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs flex items-center gap-1.5 shadow-xs transition-colors"
+                              title="Send WhatsApp status update to customer"
+                            >
+                              <MessageSquare className="w-3.5 h-3.5" /> WhatsApp Customer
+                            </button>
                           </div>
 
                           <button

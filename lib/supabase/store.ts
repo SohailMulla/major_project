@@ -16,13 +16,14 @@ import {
   INITIAL_AUDIT_LOGS,
   INITIAL_BLOCKCHAIN_RECORDS,
 } from '../seed/demo-data';
-import { BlockchainService } from '../blockchain/blockchainService';
+import { BlockchainService, SoulBoundTokenNFT } from '../blockchain/blockchainService';
 import { PostHogAnalytics } from '../analytics/posthog';
 
 const STORAGE_KEY_REPAIRS = 'fonezone_repairs_v1';
 const STORAGE_KEY_CUSTOMERS = 'fonezone_customers_v1';
 const STORAGE_KEY_TECHNICIANS = 'fonezone_technicians_v1';
 const STORAGE_KEY_INVENTORY = 'fonezone_inventory_v1';
+const STORAGE_KEY_SBT_CERTIFICATES = 'fonezone_sbt_certificates_v1';
 const STORAGE_KEY_LOGS = 'fonezone_audit_logs_v1';
 const STORAGE_KEY_BLOCKCHAIN = 'fonezone_blockchain_v1';
 
@@ -567,6 +568,25 @@ class FoneZoneStore {
       created_at: nowStr,
     });
 
+    // When marked COMPLETED: Auto-mint Soul-Bound Token (SBT) Repair Certificate
+    if (newStatus === 'COMPLETED' && typeof window !== 'undefined') {
+      try {
+        const sbt = BlockchainService.mintSoulBoundCertificate(
+          repair.repair_id,
+          repair.device?.model || 'Mobile Device',
+          repair.device?.imei || '',
+          repair.technician?.full_name || changedBy,
+          repair.warranty_period || '90 Days Official Warranty'
+        );
+        const raw = localStorage.getItem(STORAGE_KEY_SBT_CERTIFICATES);
+        const sbtMap: Record<string, SoulBoundTokenNFT> = raw ? JSON.parse(raw) : {};
+        sbtMap[repair.repair_id] = sbt;
+        localStorage.setItem(STORAGE_KEY_SBT_CERTIFICATES, JSON.stringify(sbtMap));
+      } catch (err) {
+        console.error('SBT minting error', err);
+      }
+    }
+
     this.saveToStorage();
     this.notifyListeners();
 
@@ -650,6 +670,38 @@ class FoneZoneStore {
       amount,
       method,
     });
+  }
+
+  public getSbtCertificate(repairId: string): SoulBoundTokenNFT | null {
+    if (typeof window === 'undefined') return null;
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY_SBT_CERTIFICATES);
+      if (!raw) return null;
+      const sbtMap: Record<string, SoulBoundTokenNFT> = JSON.parse(raw);
+      return sbtMap[repairId] || null;
+    } catch {
+      return null;
+    }
+  }
+
+  public mintSbtCertificate(repairId: string): SoulBoundTokenNFT | null {
+    const repair = this.getRepairById(repairId);
+    if (!repair) return null;
+    const sbt = BlockchainService.mintSoulBoundCertificate(
+      repair.repair_id,
+      repair.device?.model || 'Mobile Device',
+      repair.device?.imei || '',
+      repair.technician?.full_name || 'Master Admin',
+      repair.warranty_period || '90 Days Official Warranty'
+    );
+    if (typeof window !== 'undefined') {
+      const raw = localStorage.getItem(STORAGE_KEY_SBT_CERTIFICATES);
+      const sbtMap: Record<string, SoulBoundTokenNFT> = raw ? JSON.parse(raw) : {};
+      sbtMap[repair.repair_id] = sbt;
+      localStorage.setItem(STORAGE_KEY_SBT_CERTIFICATES, JSON.stringify(sbtMap));
+      this.notifyListeners();
+    }
+    return sbt;
   }
 
   public deleteRepair(repairId: string) {
