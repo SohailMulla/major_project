@@ -1,41 +1,64 @@
-<<<<<<< HEAD
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+<div align="center">
+  <img src="assets/banner.png" alt="FoneZone" width="100%" />
+</div>
 
-## Getting Started
+# FoneZone
 
-First, run the development server:
+Repair management for a phone repair shop. A customer files a repair and tracks it, the counter assigns it to a technician, and the technician prices it and pushes status updates until it is collected.
+
+![FoneZone](assets/screenshot.png)
+
+Public side is at `/` (file a repair, or track one by ticket), plus `/track`, `/login`, `/admin`, `/technician`.
+
+## What it does
+
+- **Customer intake.** Pick brand and model, choose a hardware or software problem, pick the part quality (original or after-market), and the price matrix recalculates per brand and quality. Submission returns a ticket number and a QR code.
+- **Live tracking.** `/track/[id]` follows the repair through RECEIVED, DIAGNOSIS, REPAIR_IN_PROGRESS and COMPLETED, with realtime updates over Supabase.
+- **Admin dashboard.** Tickets, customers, inventory, technicians, revenue reports and audit logs, with a notification bell for technician price change requests.
+- **Technician workbench.** Only sees tickets assigned to them, enters diagnosis and charges, and sees their own labour earnings separate from parts cost. Saved prices lock; a revision has to be requested from the admin.
+- **WhatsApp handoff.** One click sends the customer a pre-filled status message with the model, estimate and tracking link.
+- **Repair certificate.** Completing a ticket mints a non-transferable ERC-5192 style certificate with the ticket hash, contract address and masked IMEI, shown on the customer's tracking page.
+- **Access hardening.** Progressive lockout after five failed logins on both login routes, a device fingerprint hashed into the session so a replayed token is rejected, and a 30 minute idle logout.
+
+## Stack
+
+`Next.js 16` (App Router) · `TypeScript` · `Tailwind CSS 4` · `Supabase` (Postgres, auth, realtime) · `recharts` · `qrcode.react` · `crypto-js` · `zod`
+
+## Run it
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Create `.env.local`:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```
+NEXT_PUBLIC_SUPABASE_URL=your project url
+NEXT_PUBLIC_SUPABASE_ANON_KEY=your anon key
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Then:
 
-## Learn More
+```bash
+npm run dev     # http://localhost:3000
+```
 
-To learn more about Next.js, take a look at the following resources:
+The schema and seed live in `supabase/`. Apply them to your own project before the dashboards have data to show.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Where things live
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+| Path | What |
+| --- | --- |
+| `app/page.tsx` | Public home: repair request form and tracking search |
+| `app/track/[id]` | Customer tracking page and repair certificate |
+| `app/admin/*` | Admin dashboard: tickets, customers, inventory, technicians, reports, audit logs, blockchain |
+| `app/technician/*` | Technician workbench |
+| `lib/supabase/store.ts` | All data access |
+| `lib/` | Auth, fingerprinting, pricing, hashing helpers |
+| `supabase/` | SQL schema and seed |
 
-## Deploy on Vercel
+## Note on the demo
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+The Vercel deployment linked from my portfolio is currently serving the default Next.js starter page, not this app, so there is no working live demo. Run it locally with the steps above.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
-=======
-# major_project
-Final year major project.
->>>>>>> 48946126af5ef5139dd8da5aede9fbf9937af74f
+Built as my final year project, B.E. Computer Science and Engineering (IoT, Cybersecurity and Blockchain), Lokmanya Tilak College of Engineering.
