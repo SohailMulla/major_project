@@ -1,12 +1,6 @@
-<div align="center">
-  <img src="assets/banner.png" alt="FoneZone" width="100%" />
-</div>
-
 # FoneZone
 
 Repair management for a phone repair shop. A customer files a repair and tracks it, the counter assigns it to a technician, and the technician prices it and pushes status updates until it is collected.
-
-![FoneZone](assets/screenshot.png)
 
 Public side is at `/` (file a repair, or track one by ticket), plus `/track`, `/login`, `/admin`, `/technician`.
 
