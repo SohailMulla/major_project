@@ -6,8 +6,6 @@
 
 Repair management for a phone repair shop. A customer files a repair and tracks it, the counter assigns it to a technician, and the technician prices it and pushes status updates until it is collected.
 
-![FoneZone]()
-
 Public side is at `/` (file a repair, or track one by ticket), plus `/track`, `/login`, `/admin`, `/technician`.
 
 ## What it does
